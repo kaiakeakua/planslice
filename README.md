@@ -25,7 +25,7 @@ PlanSlice uses [PDF.js](https://mozilla.github.io/pdf.js/) to render each page i
 - Page thumbnails with sheet sizes, so you can pick just the floor plans
 - Halves or quarters overlap by 4% so nothing is lost at a seam
 - Every image stays under your size cap: quality drops slightly first, then the image is scaled down a little if needed
-- Save images one by one or all at once as a zip
+- Save images one by one, or as zip files of 29 MB or less each by default (split into numbered parts when needed; 20 MB and 10 MB parts are options), under the 30 MB a Claude chat takes per file
 - Phone-safe: images stay within the canvas limits of iPhone and iPad Safari (about 16 million pixels)
 
 ## How to use it
@@ -34,7 +34,7 @@ PlanSlice uses [PDF.js](https://mozilla.github.io/pdf.js/) to render each page i
 2. **Pick the sheets you want.** Tap pages to select them, or use Select all or Largest sheets.
 3. **Choose the settings.** For an AI to read the plans, use the recommended settings below.
 4. **Tap Make images.** Each image shows its size and pixel dimensions when it's done.
-5. **Save them.** Save one image at a time or tap Save all as zip. On iPhone, saving opens the share sheet, so you can send images straight to an AI chat, Photos or Files.
+5. **Save them.** Save one image at a time, or tap Save as zip. If the images add up to more than the zip part size (29 MB unless you pick 20 or 10 MB), PlanSlice splits them into numbered zips (part 1 of 3 and so on), each at or under that size. On iPhone, saving opens the share sheet, so you can send images straight to an AI chat, Photos or Files.
 6. **Attach the images to your AI chat** and ask your question, for example "List every room with its dimensions from these floor plans."
 
 ### Recommended settings for AI assistants

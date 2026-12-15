@@ -102,6 +102,10 @@ select{min-height:44px;font-size:16px;border-radius:12px;border:1px solid var(--
 #out{margin-top:16px}
 .outhead{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
 .outhead h2{font-size:clamp(22px,3vw,30px)}
+.zcap{display:inline-flex;align-items:center;gap:8px;color:var(--dim);font-size:14px;white-space:nowrap}
+#zips{display:grid;gap:10px;margin-bottom:16px}
+.zp{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:12px 14px}
+.zp .nm{flex:1;min-width:180px;overflow-wrap:anywhere}
 #res{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
 @media(max-width:480px){#res{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--pn);border:1px solid var(--ln);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
@@ -170,7 +174,7 @@ footer .wrap{border-top:1px solid var(--ln);padding-top:18px}
    <ol class="steps">
     <li><b>1</b>Choose the PDF from Files, Drive or your Mac.</li>
     <li><b>2</b>Tap the sheets you want, like the floor plans.</li>
-    <li><b>3</b>Make the images, then save them or the zip.</li>
+    <li><b>3</b>Make the images, then save them one by one or as zips of 29 MB or less.</li>
    </ol>
    <div class="privacy"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1l6 2.5V8c0 3.5-2.6 6-6 7-3.4-1-6-3.5-6-7V3.5z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Nothing is uploaded. The work happens in this browser.</div>
   </div>
@@ -229,9 +233,11 @@ footer .wrap{border-top:1px solid var(--ln);padding-top:18px}
    <div><h2 id="otitle">Your images</h2><div class="meta" id="ometa"></div></div>
    <div style="display:flex;gap:8px;flex-wrap:wrap">
     <button class="btn ghost" id="back" type="button">Back to pages</button>
-    <button class="btn pri" id="zip" type="button">Save all as zip</button>
+    <label class="zcap" for="zcap">Zip parts up to <select id="zcap"><option value="29000000" selected>29 MB</option><option value="20000000">20 MB</option><option value="10000000">10 MB</option></select></label>
+    <button class="btn pri" id="zip" type="button">Save as zip</button>
    </div>
   </div>
+  <div id="zips" class="hide" aria-label="Zip files"></div>
   <div id="res"></div>
  </section>
  <p id="msg" role="status"></p>
@@ -345,6 +351,24 @@ const Engine = {
   E.setUint32(0, 0x06054b50, true); E.setUint16(8, files.length, true); E.setUint16(10, files.length, true);
   E.setUint32(12, cs, true); E.setUint32(16, off, true);
   return [...out, ...cen, new Uint8Array(E.buffer)];
+ },
+ // Bytes a store-only zip of these files takes.
+ zipSize(files) {
+  const enc = new TextEncoder();
+  return files.reduce((n, f) => n + 76 + 2 * enc.encode(f.name).length + f.size, 22);
+ },
+ // Split files, in order, into groups whose zip stays at or under limit bytes.
+ zipGroups(files, limit) {
+  const groups = []; let cur = [];
+  for (const f of files) {
+   if (cur.length && Engine.zipSize([...cur, f]) > limit) { groups.push(cur); cur = []; }
+   cur.push(f);
+  }
+  if (cur.length) groups.push(cur);
+  return groups;
+ },
+ zipName(base, i, n) {
+  return n > 1 ? `${base}-images-part${i + 1}-of-${n}.zip` : `${base}-images.zip`;
  },
  baseName(n) {
   return (n.replace(/\.pdf$/i, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80)) || 'plans';
@@ -528,7 +552,7 @@ function syncBar() {
 }
 
 // make images
-function clearOut() { for (const o of S.out) { URL.revokeObjectURL(o.url); URL.revokeObjectURL(o.pv); } S.out = []; $('res').innerHTML = ''; }
+function clearOut() { for (const o of S.out) { URL.revokeObjectURL(o.url); URL.revokeObjectURL(o.pv); } S.out = []; $('res').innerHTML = ''; S.zips = null; $('zips').innerHTML = ''; show('zips', false); }
 $('go').addEventListener('click', run);
 $('stop').addEventListener('click', () => { S.stop = true; $('bt').textContent = 'Stopping after this image…'; });
 async function run() {
@@ -571,7 +595,7 @@ async function run() {
  const sum = S.out.reduce((a, o) => a + o.blob.size, 0);
  $('otitle').textContent = S.out.length ? `${S.out.length} image${S.out.length > 1 ? 's' : ''} ready` : 'No images made';
  $('ometa').textContent = S.out.length ? `${mb(sum)} in all${S.stop ? ' · stopped early' : ''}` : '';
- syncBar(); $('bt').textContent = S.out.length ? 'Done. Save them one by one or as a zip.' : $('bt').textContent;
+ syncBar(); $('bt').textContent = S.out.length ? 'Done. Save them one by one or as zips of 29 MB or less.' : $('bt').textContent;
 }
 function addCard(o, i) {
  const d = document.createElement('div');
@@ -587,20 +611,42 @@ $('res').addEventListener('click', e => {
  if (s) { const o = S.out[+s.dataset.s]; save(o.name, o.blob); }
 });
 $('back').addEventListener('click', () => { show('out', false); show('work', true); msg(''); syncBar(); });
+// Each zip stays at or under the chosen part size (default 29 MB, under the 30 MB a Claude chat takes per file); bigger sets split into parts.
+const zipLimit = () => +$('zcap').value || 29000000;
+async function zipFiles() {
+ if (S.zips && S.zipsLimit === zipLimit()) return S.zips;
+ const files = [];
+ for (const o of S.out) {
+  if (o.crc == null) o.crc = Engine.crc32(new Uint8Array(await o.blob.arrayBuffer()));
+  files.push({ name: o.name, size: o.blob.size, crc: o.crc, data: o.blob });
+ }
+ const groups = Engine.zipGroups(files, zipLimit()); S.zipsLimit = zipLimit();
+ S.zips = groups.map((g, i) => ({ name: Engine.zipName(S.base, i, groups.length), files: g, size: Engine.zipSize(g) }));
+ return S.zips;
+}
+function zipBlob(z) { return new Blob(Engine.zipParts(z.files), { type: 'application/zip' }); }
+$('zcap').addEventListener('change', () => { S.zips = null; $('zips').innerHTML = ''; show('zips', false); });
 $('zip').addEventListener('click', async () => {
  if (!S.out.length) return;
  $('zip').disabled = true; msg('Packing the zip…', true);
  try {
-  const files = [];
-  for (const o of S.out) {
-   const data = new Uint8Array(await o.blob.arrayBuffer());
-   files.push({ name: o.name, size: data.length, crc: Engine.crc32(data), data: o.blob });
-  }
-  const blob = new Blob(Engine.zipParts(files), { type: 'application/zip' });
+  const zs = await zipFiles();
   msg('');
-  await save(`${S.base}-images.zip`, blob);
+  if (zs.length === 1) await save(zs[0].name, zipBlob(zs[0]));
+  else {
+   $('zips').innerHTML = `<div class="meta">Too much for one zip, so it’s split into ${zs.length} zips, each ${$('zcap').value / 1e6} MB or less. Save each one.</div>` +
+    zs.map((z, i) => `<div class="zp"><div class="nm"><b>Zip ${i + 1} of ${zs.length}</b><div class="meta">${z.files.length} image${z.files.length > 1 ? 's' : ''} · ${(z.size / 1e6).toFixed(1)} MB</div></div><button type="button" class="btn sm pri" data-z="${i}">Save zip ${i + 1}</button></div>`).join('');
+   show('zips', true);
+   $('zips').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
  } catch (e) { msg('The zip couldn’t be made on this device. Save the images one at a time instead.'); }
  $('zip').disabled = false;
+});
+$('zips').addEventListener('click', async e => {
+ const b = e.target.closest('[data-z]'); if (!b || !S.zips) return;
+ const z = S.zips[+b.dataset.z];
+ b.disabled = true;
+ try { if (await save(z.name, zipBlob(z))) b.textContent = 'Saved'; } finally { b.disabled = false; }
 });
 
 // viewer
