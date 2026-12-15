@@ -1,0 +1,16 @@
+{
+  "name": "planslice",
+  "version": "1.0.0",
+  "description": "Turn huge plan-set PDFs into sharp page images that AI assistants can read. Runs fully in the browser.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/engine.test.mjs",
+    "start": "npx serve ."
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "0.1.100",
+    "pdfjs-dist": "4.10.38"
+  }
+}
