@@ -4,7 +4,7 @@
 
 PlanSlice is a free, open-source web tool. You give it a big PDF, such as a scanned set of architectural or construction plans, and it gives you one clear image per sheet (or per half or quarter sheet), each small enough to attach to an AI chat. It runs entirely in your browser: the PDF is never uploaded anywhere.
 
-- Hosted version: coming soon (link will be added here)
+- **Use it now: [planslice.mindlab.software](https://planslice.mindlab.software)** (free, nothing to install)
 - Run it yourself: open `index.html` from this repo (see [Run it yourself](#run-it-yourself))
 
 ## The problem
